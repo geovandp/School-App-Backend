@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use LogicException;
 
 class EmployeeAttendanceAdjustment extends Model
 {
@@ -30,12 +31,14 @@ class EmployeeAttendanceAdjustment extends Model
         'adjustment_type',
         'corrected_event_type',
         'corrected_event_at',
+        'target_attendance_status',
         'reason',
         'evidence_path',
         'requested_by',
         'approved_by',
         'approval_status',
         'approved_at',
+        'approval_note',
     ];
 
     protected function casts(): array
@@ -44,6 +47,13 @@ class EmployeeAttendanceAdjustment extends Model
             'corrected_event_at' => 'datetime',
             'approved_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::deleting(function (): void {
+            throw new LogicException('Pengajuan koreksi presensi merupakan histori audit dan tidak dapat dihapus.');
+        });
     }
 
     public function session(): BelongsTo

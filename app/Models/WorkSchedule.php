@@ -19,6 +19,7 @@ class WorkSchedule extends Model
         'end_time',
         'check_in_open_minutes',
         'late_tolerance_minutes',
+        'early_leave_tolerance_minutes',
         'evaluation_after_minutes',
         'is_active',
     ];
@@ -28,6 +29,7 @@ class WorkSchedule extends Model
         return [
             'check_in_open_minutes' => 'integer',
             'late_tolerance_minutes' => 'integer',
+            'early_leave_tolerance_minutes' => 'integer',
             'evaluation_after_minutes' => 'integer',
             'is_active' => 'boolean',
         ];

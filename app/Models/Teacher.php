@@ -55,16 +55,6 @@ class Teacher extends Model
         return $this->hasMany(TeacherSkill::class, 'teacher_id');
     }
 
-    public function assignments(): HasMany
-    {
-        return $this->hasMany(Assignment::class, 'created_by');
-    }
-
-    public function reviews(): HasMany
-    {
-        return $this->hasMany(SubmissionReview::class, 'reviewed_by');
-    }
-
     public function homeroomClassrooms()
     {
         return $this->hasMany(Classroom::class, 'homeroom_teacher_id', 'id');

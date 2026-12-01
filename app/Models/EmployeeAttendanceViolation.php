@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use LogicException;
 
 class EmployeeAttendanceViolation extends Model
 {
@@ -49,6 +50,13 @@ class EmployeeAttendanceViolation extends Model
             'reviewed_at' => 'datetime',
             'duration_minutes' => 'integer',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::deleting(function (): void {
+            throw new LogicException('Catatan pelanggaran presensi merupakan histori audit dan tidak dapat dihapus.');
+        });
     }
 
     public function session(): BelongsTo

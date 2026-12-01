@@ -12,13 +12,20 @@ class DashboardResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $teacher = $this->resource['teacher'];
+        $employee = $teacher->employee;
+        $fullName = $employee?->profile?->full_name
+            ?? $teacher->user?->profile?->full_name
+            ?? $teacher->user?->email;
+
         return [
             'teacher' => [
-                'id' => $this->resource['teacher']->id,
-                'name' => $this->resource['teacher']->user?->profile?->full_name ?? $this->resource['teacher']->user?->email,
-                'nip' => $this->resource['teacher']->nip,
-                'nuptk' => $this->resource['teacher']->nuptk,
-                'employment_status' => $this->resource['teacher']->employment_status,
+                'id' => $teacher->id,
+                'name' => $fullName,
+                'nip' => $employee?->nip ?? $teacher->nip,
+                'nuptk' => $teacher->nuptk,
+                'employment_type' => $employee?->employment_type ?? $teacher->employment_status,
+                'employment_status' => $employee?->employment_type ?? $teacher->employment_status,
             ],
             'academic_year' => $this->resource['academic_year'] ? [
                 'id' => $this->resource['academic_year']->id,

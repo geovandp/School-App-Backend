@@ -46,9 +46,9 @@ class Assignment extends Model
         return $this->belongsTo(TeachingAssignment::class, 'teaching_assignment_id');
     }
 
-    public function teacher(): BelongsTo
+    public function creator(): BelongsTo
     {
-        return $this->belongsTo(Teacher::class, 'created_by');
+        return $this->belongsTo(User::class, 'created_by');
     }
 
     public function attachments(): HasMany

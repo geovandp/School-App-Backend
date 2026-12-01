@@ -54,4 +54,7 @@ Route::prefix('v1')->group(function () {
     // Employee Attendance API Routes
     require __DIR__.'/attendance.php';
 
+    // Employee & Position API Routes
+    require __DIR__.'/employee.php';
+
 });

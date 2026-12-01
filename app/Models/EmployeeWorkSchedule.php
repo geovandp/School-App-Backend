@@ -18,6 +18,8 @@ class EmployeeWorkSchedule extends Model
         'work_schedule_id',
         'effective_from',
         'effective_until',
+        'assigned_by',
+        'notes',
     ];
 
     protected function casts(): array
@@ -36,6 +38,11 @@ class EmployeeWorkSchedule extends Model
     public function workSchedule(): BelongsTo
     {
         return $this->belongsTo(WorkSchedule::class, 'work_schedule_id', 'id');
+    }
+
+    public function assigner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_by', 'id');
     }
 
     public function attendanceSessions(): HasMany

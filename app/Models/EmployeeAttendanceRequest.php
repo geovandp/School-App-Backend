@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use LogicException;
 
 class EmployeeAttendanceRequest extends Model
 {
@@ -38,6 +39,7 @@ class EmployeeAttendanceRequest extends Model
         'attachment_path',
         'request_status',
         'request_at',
+        'cancelled_at',
         'approved_by',
         'approved_at',
         'approval_note',
@@ -49,8 +51,16 @@ class EmployeeAttendanceRequest extends Model
             'start_at' => 'datetime',
             'end_at' => 'datetime',
             'request_at' => 'datetime',
+            'cancelled_at' => 'datetime',
             'approved_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::deleting(function (): void {
+            throw new LogicException('Permohonan presensi merupakan histori audit dan tidak dapat dihapus.');
+        });
     }
 
     public function employee(): BelongsTo

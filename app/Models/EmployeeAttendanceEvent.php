@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use LogicException;
 
 class EmployeeAttendanceEvent extends Model
 {
@@ -26,29 +28,58 @@ class EmployeeAttendanceEvent extends Model
     public const SOURCE_MANUAL_ADJUSTMENT = 'manual_adjustment';
     public const SOURCE_SYSTEM = 'system';
 
+    protected $attributes = [
+        'is_valid' => true,
+    ];
+
     protected $fillable = [
         'attendance_session_id',
         'attendance_request_id',
         'event_type',
         'event_at',
         'event_source',
+        'recorded_by',
         'latitude',
         'longitude',
         'location_accuracy',
         'device_identifier',
         'reason',
-        'discrepancy_id',
+        'is_valid',
+        'invalidated_at',
+        'invalidated_by',
     ];
 
     protected function casts(): array
     {
         return [
             'event_at' => 'datetime',
+            'invalidated_at' => 'datetime',
             'latitude' => 'float',
             'longitude' => 'float',
             'location_accuracy' => 'float',
-            'discrepancy_id' => 'integer',
+            'is_valid' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::deleting(function (): void {
+            throw new LogicException('Event presensi bersifat immutable dan tidak dapat dihapus.');
+        });
+
+        static::updating(function (self $event): void {
+            $dirtyKeys = array_keys($event->getDirty());
+            $allowedKeys = ['is_valid', 'invalidated_at', 'invalidated_by', 'updated_at'];
+            $unauthorizedKeys = array_diff($dirtyKeys, $allowedKeys);
+
+            if (!empty($unauthorizedKeys)) {
+                throw new LogicException('Data event presensi bersifat immutable; hanya status invalidasi yang dapat diubah melalui adjustment.');
+            }
+
+            if ((bool) $event->getOriginal('is_valid') === false && (bool) $event->is_valid === true) {
+                throw new LogicException('Event presensi yang sudah diinvalidasi tidak dapat diaktifkan kembali.');
+            }
+        });
     }
 
     public function session(): BelongsTo
@@ -61,6 +92,16 @@ class EmployeeAttendanceEvent extends Model
         return $this->belongsTo(EmployeeAttendanceRequest::class, 'attendance_request_id', 'id');
     }
 
+    public function recorder(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'recorded_by', 'id');
+    }
+
+    public function invalidator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'invalidated_by', 'id');
+    }
+
     public function adjustmentsAsOriginal(): HasMany
     {
         return $this->hasMany(EmployeeAttendanceAdjustment::class, 'original_event_id', 'id');
@@ -69,6 +110,11 @@ class EmployeeAttendanceEvent extends Model
     public function adjustmentsAsCreated(): HasMany
     {
         return $this->hasMany(EmployeeAttendanceAdjustment::class, 'created_event_id', 'id');
+    }
+
+    public function scopeValid(Builder $query): Builder
+    {
+        return $query->where('is_valid', true);
     }
 
     /**

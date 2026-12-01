@@ -21,7 +21,7 @@ class DashboardController extends TeacherController
             return $this->notFoundResponse('Data profil guru tidak ditemukan. Silakan hubungi admin.');
         }
 
-        $teacher->loadMissing(['user.profile']);
+        $teacher->loadMissing(['user.profile', 'employee.profile']);
 
         // 1. Tahun ajaran aktif
         $activeAcademicYear = AcademicYear::where('is_active', true)->first();
@@ -67,8 +67,8 @@ class DashboardController extends TeacherController
             ->select('course_schedules.*')
             ->get();
 
-        // 5. Total tugas yang dibuat
-        $assignmentIds = Assignment::where('created_by', $teacher->id)->pluck('id');
+        // 5. Total tugas yang dibuat (created_by merujuk ke users.id)
+        $assignmentIds = Assignment::where('created_by', $request->user()->id)->pluck('id');
         $totalAssignments = $assignmentIds->count();
 
         // 6. Submissions yang menunggu direview (status: submitted atau late)
