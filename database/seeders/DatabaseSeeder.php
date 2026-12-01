@@ -25,7 +25,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        Role::factory(6)->create();
+        Role::factory(7)->create();
         AcademicYear::factory(1)->create();
         GradeLevel::factory(3)->create();
         Major::factory(5)->create();
@@ -35,6 +35,7 @@ class DatabaseSeeder extends Seeder
         $teacherRole = Role::where('code', 'teacher')->firstOrFail();
         $administrationRole = Role::where('code', 'school_administration')->firstOrFail();
         $counselorRole = Role::where('code', 'school_counselor')->firstOrFail();
+        $inspectorRole = Role::where('code', 'school_inspector')->firstOrFail();
         $studentRole = Role::where('code', 'student')->firstOrFail();
         $alumniRole = Role::where('code', 'alumni')->firstOrFail();
 

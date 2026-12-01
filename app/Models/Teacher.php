@@ -64,4 +64,14 @@ class Teacher extends Model
     {
         return $this->hasMany(SubmissionReview::class, 'reviewed_by');
     }
+
+    public function homeroomClassrooms()
+    {
+        return $this->hasMany(Classroom::class, 'homeroom_teacher_id', 'id');
+    }
+
+    public function guardianClassrooms()
+    {
+        return $this->belongsToMany(Classroom::class, 'classroom_guardian_teachers', 'teacher_id', 'classroom_id')->withTimestamps();
+    }
 }

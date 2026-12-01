@@ -35,6 +35,10 @@ class RoleFactory extends Factory
                 'name' => 'School Counselor',
             ],
             [
+                'code' => 'school_inspector',
+                'name' => 'School Inspector',
+            ],
+            [
                 'code' => 'student',
                 'name' => 'Student',
             ],

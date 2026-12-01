@@ -15,6 +15,7 @@ class Classroom extends Model
         'grade_level_id',
         'academic_year_id',
         'major_id',
+        'homeroom_teacher_id',
         'name',
         'status',
     ];
@@ -49,5 +50,16 @@ class Classroom extends Model
     public function teachingAssignments()
     {
         return $this->hasMany(TeachingAssignment::class, 'classroom_id');
+    }
+
+    public function homeroomTeacher()
+    {
+        return $this->belongsTo(Teacher::class, 'homeroom_teacher_id', 'id');
+    }
+
+    public function guardianTeachers()
+    {
+        return $this->belongsToMany(
+            Teacher::class, 'classroom_guardian_teachers', 'classroom_id', 'teacher_id')->withTimestamps();
     }
 }
