@@ -1,0 +1,981 @@
+{
+    "info": {
+        "_apidog_id": "sms-blackbox-api-collection",
+        "name": "School Management System - Apidog Blackbox Testing",
+        "description": "Koleksi lengkap endpoint REST API School Management System untuk blackbox testing di Apidog (Format Postman Collection v2.1, siap import langsung ke Apidog).\n\nMencakup:\n1. Auth & Account\n2. Admin Master (Users, Classrooms)\n3. Employee & Position Management (CRUD, Lifecycle Status, Multi-Jabatan, Anti-Overlap)\n4. Attendance Personal (Check-in, Temporary Exit, Return, Final Check-out, History, Recap)\n5. Attendance Requests & Adjustments (Pegawai)\n6. Attendance Administration (Work Schedules, Calendar, Approvals, Adjustments, Violations, Finalize, Recap)\n7. Teacher Module (Dashboard, Teaching Assignments, Schedules, Skills, Learning Journals, Assignments, Submissions)",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "auth": {
+        "type": "bearer",
+        "bearer": [
+            {
+                "key": "token",
+                "value": "{{auth_token}}",
+                "type": "string"
+            }
+        ]
+    },
+    "variable": [
+        { "key": "base_url", "value": "http://127.0.0.1:8000" },
+        { "key": "auth_token", "value": "" },
+        { "key": "user_id", "value": "1" },
+        { "key": "profile_id", "value": "1" },
+        { "key": "classroom_id", "value": "1" },
+        { "key": "employee_id", "value": "1" },
+        { "key": "position_id", "value": "1" },
+        { "key": "employee_position_id", "value": "1" },
+        { "key": "work_schedule_id", "value": "1" },
+        { "key": "session_id", "value": "1" },
+        { "key": "request_id", "value": "1" },
+        { "key": "adjustment_id", "value": "1" },
+        { "key": "violation_id", "value": "1" },
+        { "key": "teaching_assignment_id", "value": "1" }
+    ],
+    "item": [
+        {
+            "name": "01. Auth",
+            "item": [
+                {
+                    "name": "Login (Auto-Save Token)",
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "if (pm.response.code === 200) {",
+                                    "    var json = pm.response.json();",
+                                    "    if (json.access_token) {",
+                                    "        pm.environment.set('auth_token', json.access_token);",
+                                    "    }",
+                                    "}"
+                                ]
+                            }
+                        }
+                    ],
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/auth/login",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"email\": \"guru.aktif@sekolah.sch.id\",\n    \"password\": \"password123\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Check Email",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/auth/check-email",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"email\": \"guru.aktif@sekolah.sch.id\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Forgot Password",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/auth/forgot-password",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"email\": \"guru.aktif@sekolah.sch.id\",\n    \"password\": \"PasswordBaru123!\",\n    \"password_confirmation\": \"PasswordBaru123!\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Me (Current User)",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/auth/me"
+                    }
+                },
+                {
+                    "name": "Change Password",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/change-password",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"current_password\": \"password123\",\n    \"password\": \"PasswordBaru123!\",\n    \"password_confirmation\": \"PasswordBaru123!\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Logout",
+                    "request": {
+                        "method": "POST",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/auth/logout"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "02. Admin - Users & Classrooms",
+            "item": [
+                {
+                    "name": "List Users",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/admin/users"
+                    }
+                },
+                {
+                    "name": "Create User Profile",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/users-create",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"role_id\": 2,\n    \"full_name\": \"Guru Baru\",\n    \"gender\": \"Male\",\n    \"nip\": \"199001012020011001\",\n    \"nuptk\": \"1234567890123457\",\n    \"employment_status\": \"permanent\",\n    \"hire_date\": \"2020-01-01\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Show User Profile",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/admin/users-get/{{profile_id}}"
+                    }
+                },
+                {
+                    "name": "Update User Profile",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/users-update/{{profile_id}}",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"role_id\": 2,\n    \"full_name\": \"Guru Baru Updated\",\n    \"nip\": \"199001012020011001\",\n    \"nuptk\": \"1234567890123457\",\n    \"employment_status\": \"permanent\",\n    \"hire_date\": \"2020-01-01\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "List User Accounts",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/admin/users-accounts"
+                    }
+                },
+                {
+                    "name": "Show User Account",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/admin/users-accounts/{{user_id}}"
+                    }
+                },
+                {
+                    "name": "Create Login Account for Profile",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/users/{{profile_id}}/create-account",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"email\": \"guru.baru@sekolah.sch.id\",\n    \"password\": \"password123\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Update User Account",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/users-accounts-update/{{user_id}}",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"email\": \"guru.baru@sekolah.sch.id\",\n    \"status\": \"active\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "List Classrooms",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/admin/classrooms"
+                    }
+                },
+                {
+                    "name": "Show Classroom",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/admin/classrooms/{{classroom_id}}"
+                    }
+                },
+                {
+                    "name": "Create Classroom",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/classrooms-create",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"grade_level_id\": 1,\n    \"academic_year_id\": 1,\n    \"major_id\": 1,\n    \"name\": \"X RPL 3\",\n    \"status\": true,\n    \"homeroom_teacher_id\": 1,\n    \"guardian_teacher_ids\": [2, 3]\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Update Classroom",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/classrooms-update/{{classroom_id}}",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"grade_level_id\": 1,\n    \"academic_year_id\": 1,\n    \"major_id\": 1,\n    \"name\": \"X RPL 3 Updated\",\n    \"status\": true,\n    \"homeroom_teacher_id\": 1,\n    \"guardian_teacher_ids\": [2, 3]\n}"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "03. Employee & Position",
+            "item": [
+                {
+                    "name": "Employee Self Profile",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/employee/profile"
+                    }
+                },
+                {
+                    "name": "Admin - List Employees",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/admin/employees?per_page=15"
+                    }
+                },
+                {
+                    "name": "Admin - Create Employee",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/employees",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"profile_id\": {{profile_id}},\n    \"employee_number\": \"EMP-2026-001\",\n    \"nip\": \"199001012026011001\",\n    \"employment_type\": \"permanent\",\n    \"hire_date\": \"2026-01-01\",\n    \"is_teacher\": true,\n    \"teacher\": {\n        \"nuptk\": \"1122334455667788\"\n    }\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Admin - Show Employee",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/admin/employees/{{employee_id}}"
+                    }
+                },
+                {
+                    "name": "Admin - Update Employee",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/employees/{{employee_id}}",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"employment_type\": \"contract\",\n    \"status_reason\": \"Pembaruan kontrak\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Admin - Change Employee Status (Inactive/Suspended/Terminated/Active)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/employees/{{employee_id}}/status",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"status\": \"inactive\",\n    \"reason\": \"Tugas belajar sementara\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Admin - Upsert Teacher Profile on Employee",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/employees/{{employee_id}}/teacher",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"nuptk\": \"9988776655443322\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Admin - Employee Position History",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/admin/employees/{{employee_id}}/positions"
+                    }
+                },
+                {
+                    "name": "Admin - List Positions",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/admin/positions"
+                    }
+                },
+                {
+                    "name": "Admin - Create Position",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/positions",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"code\": \"wakasek_kurikulum\",\n    \"name\": \"Wakil Kepala Sekolah Kurikulum\",\n    \"category\": \"structural\",\n    \"description\": \"Koordinator bidang kurikulum\",\n    \"is_active\": true\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Admin - Show Position",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/admin/positions/{{position_id}}"
+                    }
+                },
+                {
+                    "name": "Admin - Update Position",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/positions/{{position_id}}",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"name\": \"Wakasek Kurikulum\",\n    \"is_active\": true\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Admin - List Employee Positions",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/admin/employee-positions"
+                    }
+                },
+                {
+                    "name": "Admin - Assign Position to Employee",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/employee-positions",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"employee_id\": {{employee_id}},\n    \"position_id\": {{position_id}},\n    \"effective_from\": \"2026-01-01\",\n    \"is_primary\": true,\n    \"decree_number\": \"SK-001/2026\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Admin - Show Employee Position",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/admin/employee-positions/{{employee_position_id}}"
+                    }
+                },
+                {
+                    "name": "Admin - End Employee Position",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/employee-positions/{{employee_position_id}}/end",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"effective_until\": \"2026-12-31\",\n    \"notes\": \"Masa jabatan selesai\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Admin - Cancel Employee Position",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/employee-positions/{{employee_position_id}}/cancel",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"notes\": \"Dibatalkan karena kesalahan input\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Admin - Change Employee Position (Atomic)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/employee-positions/{{employee_position_id}}/change",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"position_id\": 2,\n    \"effective_from\": \"2026-07-01\",\n    \"decree_number\": \"SK-MUT-002/2026\"\n}"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "04. Attendance Personal",
+            "item": [
+                {
+                    "name": "Today Session",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/attendance/today"
+                    }
+                },
+                {
+                    "name": "Check-In (Valid Radius)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/attendance/check-in",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"latitude\": -6.2088,\n    \"longitude\": 106.8456,\n    \"device_identifier\": \"Apidog-Test\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Check-In (Outside Radius - Expect 422)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/attendance/check-in",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"latitude\": -6.1500,\n    \"longitude\": 106.8456\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Temporary Check-Out",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/attendance/temporary-check-out",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"latitude\": -6.2088,\n    \"longitude\": 106.8456,\n    \"reason\": \"Mengurus dokumen ke dinas pendidikan\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Return Check-In",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/attendance/return-check-in",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"latitude\": -6.2088,\n    \"longitude\": 106.8456\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Final Check-Out",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/attendance/final-check-out",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"latitude\": -6.2088,\n    \"longitude\": 106.8456\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Attendance History",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/attendance/history?per_page=15"
+                    }
+                },
+                {
+                    "name": "Session Detail",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/attendance/sessions/{{session_id}}"
+                    }
+                },
+                {
+                    "name": "Personal Recap",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/attendance/recap?month=12&year=2026"
+                    }
+                },
+                {
+                    "name": "List My Requests",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/attendance/requests"
+                    }
+                },
+                {
+                    "name": "Create Attendance Request",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/attendance/requests",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"request_type\": \"izin\",\n    \"start_at\": \"2026-12-10 08:00:00\",\n    \"end_at\": \"2026-12-10 16:00:00\",\n    \"reason\": \"Keperluan keluarga mendesak\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Show My Request",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/attendance/requests/{{request_id}}"
+                    }
+                },
+                {
+                    "name": "Cancel My Request",
+                    "request": {
+                        "method": "POST",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/attendance/requests/{{request_id}}/cancel"
+                    }
+                },
+                {
+                    "name": "List My Adjustments",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/attendance/adjustments"
+                    }
+                },
+                {
+                    "name": "Create Attendance Adjustment",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/attendance/adjustments",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"attendance_session_id\": {{session_id}},\n    \"adjustment_type\": \"add_missing_event\",\n    \"corrected_event_type\": \"final_check_out\",\n    \"corrected_event_at\": \"2026-12-02 16:00:00\",\n    \"reason\": \"HP kehabisan baterai saat jam pulang\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Show My Adjustment",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/attendance/adjustments/{{adjustment_id}}"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "05. Admin - Attendance & Schedules",
+            "item": [
+                {
+                    "name": "List Work Schedules",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/admin/work-schedules"
+                    }
+                },
+                {
+                    "name": "Create Work Schedule",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/work-schedules",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"name\": \"Jadwal Reguler 08-16\",\n    \"start_time\": \"08:00:00\",\n    \"end_time\": \"16:00:00\",\n    \"check_in_open_minutes\": 60,\n    \"late_tolerance_minutes\": 10,\n    \"early_leave_tolerance_minutes\": 0,\n    \"evaluation_after_minutes\": 120,\n    \"days\": [1, 2, 3, 4, 5],\n    \"is_active\": true\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Show Work Schedule",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/admin/work-schedules/{{work_schedule_id}}"
+                    }
+                },
+                {
+                    "name": "Update Work Schedule",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/work-schedules/{{work_schedule_id}}",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"late_tolerance_minutes\": 15,\n    \"early_leave_tolerance_minutes\": 5\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Assign Work Schedule to Employees",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/employee-work-schedules",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"employee_ids\": [{{employee_id}}],\n    \"work_schedule_id\": {{work_schedule_id}},\n    \"effective_from\": \"2026-01-01\",\n    \"effective_until\": null,\n    \"notes\": \"Penugasan jadwal tahun ajaran 2026\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "List School Calendar",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/admin/school-calendar?year=2026&month=12"
+                    }
+                },
+                {
+                    "name": "Upsert School Calendar Day",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/school-calendar",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"calendar_date\": \"2026-12-25\",\n    \"day_type\": \"national_holiday\",\n    \"is_working_day\": false,\n    \"description\": \"Hari Raya Natal\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Admin - List Attendance Sessions",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/admin/attendance/sessions?per_page=20"
+                    }
+                },
+                {
+                    "name": "Admin - Attendance Session Detail",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/admin/attendance/sessions/{{session_id}}"
+                    }
+                },
+                {
+                    "name": "Admin - Attendance Recap",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/admin/attendance/recap?start_date=2026-12-01&end_date=2026-12-31"
+                    }
+                },
+                {
+                    "name": "Admin - List Violations",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/admin/attendance/violations"
+                    }
+                },
+                {
+                    "name": "Admin - Review Violation",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/attendance/violations/{{violation_id}}/review",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"review_status\": \"excused\",\n    \"resolution_note\": \"Dimaafkan karena ada bukti pendukung\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Admin - Finalize Date Attendance",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/attendance/finalize",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"date\": \"2026-12-02\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Admin - List Attendance Approvals",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/admin/attendance-approvals?status=pending"
+                    }
+                },
+                {
+                    "name": "Admin - Show Attendance Approval",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/admin/attendance-approvals/{{request_id}}"
+                    }
+                },
+                {
+                    "name": "Admin - Approve Request",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/attendance-approvals/{{request_id}}/approve",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"approval_note\": \"Disetujui\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Admin - Reject Request",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/attendance-approvals/{{request_id}}/reject",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"approval_note\": \"Jadwal padat, tidak dapat ditinggalkan\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Admin - List Adjustments",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/admin/attendance-adjustments?status=pending"
+                    }
+                },
+                {
+                    "name": "Admin - Show Adjustment",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/admin/attendance-adjustments/{{adjustment_id}}"
+                    }
+                },
+                {
+                    "name": "Admin - Approve Adjustment",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/attendance-adjustments/{{adjustment_id}}/approve",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"approval_note\": \"Koreksi disetujui\"\n}"
+                        }
+                    }
+                },
+                {
+                    "name": "Admin - Reject Adjustment",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            { "key": "Accept", "value": "application/json" },
+                            { "key": "Content-Type", "value": "application/json" }
+                        ],
+                        "url": "{{base_url}}/api/v1/admin/attendance-adjustments/{{adjustment_id}}/reject",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"approval_note\": \"Bukti tidak memadai\"\n}"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "06. Teacher",
+            "item": [
+                {
+                    "name": "Dashboard",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/teacher/dashboard"
+                    }
+                },
+                {
+                    "name": "Teaching Assignments",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/teacher/teaching-assignments"
+                    }
+                },
+                {
+                    "name": "Teaching Assignment Detail",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/teacher/teaching-assignments/{{teaching_assignment_id}}"
+                    }
+                },
+                {
+                    "name": "Teacher Classrooms",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/teacher/classrooms"
+                    }
+                },
+                {
+                    "name": "Classroom Students",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/teacher/classrooms/{{classroom_id}}/students"
+                    }
+                },
+                {
+                    "name": "All Schedules",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/teacher/schedules"
+                    }
+                },
+                {
+                    "name": "Today Schedules",
+                    "request": {
+                        "method": "GET",
+                        "header": [{ "key": "Accept", "value": "application/json" }],
+                        "url": "{{base_url}}/api/v1/teacher/schedules/today"
+                    }
+                }
+            ]
+        }
+    ]
+}

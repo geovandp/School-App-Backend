@@ -11,12 +11,9 @@ use Throwable;
 
 class AttendanceAdjustmentAdminController extends Controller
 {
-    protected AttendanceAdjustmentService $adjustmentService;
-
-    public function __construct(AttendanceAdjustmentService $adjustmentService)
-    {
-        $this->adjustmentService = $adjustmentService;
-    }
+    public function __construct(
+        protected AttendanceAdjustmentService $adjustmentService
+    ) {}
 
     /**
      * GET /api/v1/admin/attendance-adjustments
@@ -26,6 +23,7 @@ class AttendanceAdjustmentAdminController extends Controller
         $status = $request->query('status', EmployeeAttendanceAdjustment::STATUS_PENDING);
 
         $query = EmployeeAttendanceAdjustment::with([
+            'session.employee.profile',
             'session.employee.user.profile',
             'originalEvent',
             'createdEvent',
@@ -49,6 +47,7 @@ class AttendanceAdjustmentAdminController extends Controller
     public function show(int $id): JsonResponse
     {
         $adjustment = EmployeeAttendanceAdjustment::with([
+            'session.employee.profile',
             'session.employee.user.profile',
             'session.events',
             'originalEvent',
@@ -70,8 +69,16 @@ class AttendanceAdjustmentAdminController extends Controller
     {
         $adjustment = EmployeeAttendanceAdjustment::findOrFail($id);
 
+        $validated = $request->validate([
+            'approval_note' => ['nullable', 'string', 'max:500'],
+        ]);
+
         try {
-            $result = $this->adjustmentService->approveAdjustment($adjustment, $request->user());
+            $result = $this->adjustmentService->approveAdjustment(
+                $adjustment,
+                $request->user(),
+                $validated['approval_note'] ?? null
+            );
 
             return response()->json([
                 'success' => true,
@@ -93,8 +100,16 @@ class AttendanceAdjustmentAdminController extends Controller
     {
         $adjustment = EmployeeAttendanceAdjustment::findOrFail($id);
 
+        $validated = $request->validate([
+            'approval_note' => ['nullable', 'string', 'max:500'],
+        ]);
+
         try {
-            $result = $this->adjustmentService->rejectAdjustment($adjustment, $request->user());
+            $result = $this->adjustmentService->rejectAdjustment(
+                $adjustment,
+                $request->user(),
+                $validated['approval_note'] ?? null
+            );
 
             return response()->json([
                 'success' => true,

@@ -9,27 +9,25 @@ use App\Services\Attendance\AttendanceEvaluationService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 class AttendanceAdminController extends Controller
 {
-    protected AttendanceEvaluationService $evaluationService;
-
-    public function __construct(AttendanceEvaluationService $evaluationService)
-    {
-        $this->evaluationService = $evaluationService;
-    }
+    public function __construct(
+        protected AttendanceEvaluationService $evaluationService
+    ) {}
 
     /**
      * GET /api/v1/admin/attendance/sessions
      */
     public function sessions(Request $request): JsonResponse
     {
-        $query = EmployeeAttendanceSession::with(['employee.user.profile', 'employeeWorkSchedule.workSchedule'])
+        $query = EmployeeAttendanceSession::with(['employee.profile', 'employee.user.profile', 'employeeWorkSchedule.workSchedule'])
             ->orderBy('attendance_date', 'desc');
 
         if ($request->filled('date')) {
-            $query->where('attendance_date', $request->query('date'));
+            $query->whereDate('attendance_date', $request->query('date'));
         }
         if ($request->filled('status')) {
             $query->where('attendance_status', $request->query('status'));
@@ -39,8 +37,12 @@ class AttendanceAdminController extends Controller
         }
         if ($request->filled('search')) {
             $search = $request->query('search');
-            $query->whereHas('employee.user.profile', function ($q) use ($search) {
-                $q->where('full_name', 'like', "%{$search}%");
+            $query->whereHas('employee', function ($eq) use ($search) {
+                $eq->whereHas('profile', function ($pq) use ($search) {
+                    $pq->where('full_name', 'like', "%{$search}%");
+                })->orWhereHas('user.profile', function ($pq) use ($search) {
+                    $pq->where('full_name', 'like', "%{$search}%");
+                });
             });
         }
 
@@ -56,6 +58,7 @@ class AttendanceAdminController extends Controller
     public function sessionDetail(int $id): JsonResponse
     {
         $session = EmployeeAttendanceSession::with([
+            'employee.profile',
             'employee.user.profile',
             'employeeWorkSchedule.workSchedule',
             'events',
@@ -73,44 +76,70 @@ class AttendanceAdminController extends Controller
 
     /**
      * GET /api/v1/admin/attendance/recap
+     * Menggunakan agregasi SQL langsung agar efisien pada rentang tanggal besar.
      */
     public function recap(Request $request): JsonResponse
     {
         $startDate = $request->query('start_date', Carbon::today()->startOfMonth()->toDateString());
         $endDate = $request->query('end_date', Carbon::today()->toDateString());
 
-        $sessions = EmployeeAttendanceSession::with(['employee.user.profile'])
-            ->whereBetween('attendance_date', [$startDate, $endDate])
-            ->get();
-
-        $grouped = $sessions->groupBy('employee_id')->map(function ($empSessions) {
-            $first = $empSessions->first();
-            return [
-                'employee_id' => $first->employee_id,
-                'employee_number' => $first->employee?->employee_number,
-                'name' => $first->employee?->user?->profile?->full_name,
-                'total_days' => $empSessions->count(),
-                'hadir' => $empSessions->where('attendance_status', EmployeeAttendanceSession::STATUS_HADIR)->count(),
-                'terlambat' => $empSessions->where('attendance_status', EmployeeAttendanceSession::STATUS_TERLAMBAT)->count(),
-                'alpha' => $empSessions->where('attendance_status', EmployeeAttendanceSession::STATUS_ALPHA)->count(),
-                'tap' => $empSessions->where('attendance_status', EmployeeAttendanceSession::STATUS_TAP)->count(),
-                'tapt' => $empSessions->where('attendance_status', EmployeeAttendanceSession::STATUS_TAPT)->count(),
-                'izin' => $empSessions->where('attendance_status', EmployeeAttendanceSession::STATUS_IZIN)->count(),
-                'sakit' => $empSessions->where('attendance_status', EmployeeAttendanceSession::STATUS_SAKIT)->count(),
-                'cuti' => $empSessions->where('attendance_status', EmployeeAttendanceSession::STATUS_CUTI)->count(),
-                'dinas_luar' => $empSessions->where('attendance_status', EmployeeAttendanceSession::STATUS_DINAS_LUAR)->count(),
-                'izin_pulang' => $empSessions->where('attendance_status', EmployeeAttendanceSession::STATUS_IZIN_PULANG)->count(),
-                'pulang_cepat' => $empSessions->where('attendance_status', EmployeeAttendanceSession::STATUS_PULANG_CEPAT)->count(),
-                'total_late_minutes' => $empSessions->sum('late_minutes'),
-                'total_work_minutes' => $empSessions->sum('total_work_minutes'),
-            ];
-        })->values();
+        $rows = DB::table('employee_attendance_sessions as eas')
+            ->join('employees as e', 'e.id', '=', 'eas.employee_id')
+            ->leftJoin('user_profiles as up', 'up.id', '=', 'e.profile_id')
+            ->whereDate('eas.attendance_date', '>=', $startDate)
+            ->whereDate('eas.attendance_date', '<=', $endDate)
+            ->groupBy('e.id', 'e.employee_number', 'up.full_name')
+            ->orderBy('e.id')
+            ->selectRaw("
+                e.id as employee_id,
+                e.employee_number,
+                up.full_name as name,
+                COUNT(eas.id) as total_days,
+                COALESCE(SUM(CASE WHEN eas.attendance_status = 'H' THEN 1 ELSE 0 END), 0) as hadir,
+                COALESCE(SUM(CASE WHEN eas.attendance_status = 'T' THEN 1 ELSE 0 END), 0) as terlambat,
+                COALESCE(SUM(CASE WHEN eas.attendance_status = 'A' THEN 1 ELSE 0 END), 0) as alpha,
+                COALESCE(SUM(CASE WHEN eas.attendance_status = 'TAP' THEN 1 ELSE 0 END), 0) as tap,
+                COALESCE(SUM(CASE WHEN eas.attendance_status = 'TAPT' THEN 1 ELSE 0 END), 0) as tapt,
+                COALESCE(SUM(CASE WHEN eas.attendance_status = 'I' THEN 1 ELSE 0 END), 0) as izin,
+                COALESCE(SUM(CASE WHEN eas.attendance_status = 'S' THEN 1 ELSE 0 END), 0) as sakit,
+                COALESCE(SUM(CASE WHEN eas.attendance_status = 'CT' THEN 1 ELSE 0 END), 0) as cuti,
+                COALESCE(SUM(CASE WHEN eas.attendance_status = 'DL' THEN 1 ELSE 0 END), 0) as dinas_luar,
+                COALESCE(SUM(CASE WHEN eas.attendance_status = 'IP' THEN 1 ELSE 0 END), 0) as izin_pulang,
+                COALESCE(SUM(CASE WHEN eas.attendance_status = 'PC' THEN 1 ELSE 0 END), 0) as pulang_cepat,
+                COALESCE(SUM(eas.late_minutes), 0) as total_late_minutes,
+                COALESCE(SUM(eas.early_leave_minutes), 0) as total_early_leave_minutes,
+                COALESCE(SUM(eas.total_temporary_out_minutes), 0) as total_temporary_out_minutes,
+                COALESCE(SUM(eas.total_work_minutes), 0) as total_work_minutes
+            ")
+            ->get()
+            ->map(fn ($row) => [
+                'employee_id' => (int) $row->employee_id,
+                'employee_number' => $row->employee_number,
+                'name' => $row->name,
+                'total_days' => (int) $row->total_days,
+                'hadir' => (int) $row->hadir,
+                'terlambat' => (int) $row->terlambat,
+                'alpha' => (int) $row->alpha,
+                'tap' => (int) $row->tap,
+                'tapt' => (int) $row->tapt,
+                'izin' => (int) $row->izin,
+                'sakit' => (int) $row->sakit,
+                'cuti' => (int) $row->cuti,
+                'dinas_luar' => (int) $row->dinas_luar,
+                'izin_pulang' => (int) $row->izin_pulang,
+                'pulang_cepat' => (int) $row->pulang_cepat,
+                'total_late_minutes' => (int) $row->total_late_minutes,
+                'total_early_leave_minutes' => (int) $row->total_early_leave_minutes,
+                'total_temporary_out_minutes' => (int) $row->total_temporary_out_minutes,
+                'total_work_minutes' => (int) $row->total_work_minutes,
+            ])
+            ->values();
 
         return response()->json([
             'success' => true,
             'start_date' => $startDate,
             'end_date' => $endDate,
-            'data' => $grouped,
+            'data' => $rows,
         ]);
     }
 
@@ -119,7 +148,7 @@ class AttendanceAdminController extends Controller
      */
     public function violations(Request $request): JsonResponse
     {
-        $query = EmployeeAttendanceViolation::with(['session.employee.user.profile', 'reviewer'])
+        $query = EmployeeAttendanceViolation::with(['session.employee.profile', 'session.employee.user.profile', 'reviewer'])
             ->orderBy('detected_at', 'desc');
 
         if ($request->filled('violation_type')) {
@@ -169,7 +198,7 @@ class AttendanceAdminController extends Controller
         $date = $request->input('date', Carbon::today()->toDateString());
 
         try {
-            $result = $this->evaluationService->finalizeDateAttendance($date);
+            $result = $this->evaluationService->finalizeDateAttendance($date, $request->user());
 
             return response()->json([
                 'success' => true,

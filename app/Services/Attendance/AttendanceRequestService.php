@@ -6,6 +6,7 @@ use App\Models\Employee;
 use App\Models\EmployeeAttendanceRequest;
 use App\Models\EmployeeAttendanceSession;
 use App\Models\EmployeeAttendanceStatusHistory;
+use App\Models\EmployeeAttendanceViolation;
 use App\Models\User;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
@@ -15,15 +16,12 @@ use InvalidArgumentException;
 
 class AttendanceRequestService
 {
-    protected AttendanceSessionService $sessionService;
-
-    public function __construct(AttendanceSessionService $sessionService)
-    {
-        $this->sessionService = $sessionService;
-    }
+    public function __construct(
+        protected AttendanceSessionService $sessionService
+    ) {}
 
     /**
-     * Buat permohonan kehadiran baru.
+     * Buat permohonan kehadiran baru dengan locking untuk mencegah race condition overlap.
      */
     public function createRequest(Employee $employee, array $data, ?UploadedFile $attachment = null): EmployeeAttendanceRequest
     {
@@ -34,37 +32,36 @@ class AttendanceRequestService
             throw new InvalidArgumentException('Waktu selesai tidak boleh lebih awal dari waktu mulai.');
         }
 
-        // Cek overlap request aktif
-        $overlap = EmployeeAttendanceRequest::where('employee_id', $employee->id)
-            ->whereIn('request_status', [EmployeeAttendanceRequest::STATUS_PENDING, EmployeeAttendanceRequest::STATUS_APPROVED])
-            ->where(function ($q) use ($start, $end) {
-                $q->whereBetween('start_at', [$start, $end])
-                    ->orWhereBetween('end_at', [$start, $end])
-                    ->orWhere(function ($sub) use ($start, $end) {
-                        $sub->where('start_at', '<=', $start)->where('end_at', '>=', $end);
-                    });
-            })
-            ->exists();
+        $attachmentPath = $attachment ? $attachment->store('attendance/requests', 'public') : null;
 
-        if ($overlap) {
-            throw new InvalidArgumentException('Sudah ada permohonan kehadiran lain pada rentang waktu yang sama.');
-        }
+        return DB::transaction(function () use ($employee, $data, $start, $end, $attachmentPath) {
+            $lockedEmployee = Employee::whereKey($employee->id)->lockForUpdate()->firstOrFail();
 
-        $attachmentPath = null;
-        if ($attachment) {
-            $attachmentPath = $attachment->store('attendance/requests', 'public');
-        }
+            if (!$lockedEmployee->is_active) {
+                throw new InvalidArgumentException('Pegawai nonaktif tidak dapat mengajukan permohonan presensi.');
+            }
 
-        return EmployeeAttendanceRequest::create([
-            'employee_id' => $employee->id,
-            'request_type' => $data['request_type'],
-            'start_at' => $start,
-            'end_at' => $end,
-            'reason' => $data['reason'],
-            'attachment_path' => $attachmentPath,
-            'request_status' => EmployeeAttendanceRequest::STATUS_PENDING,
-            'request_at' => Carbon::now(),
-        ]);
+            $overlap = EmployeeAttendanceRequest::where('employee_id', $lockedEmployee->id)
+                ->whereIn('request_status', [EmployeeAttendanceRequest::STATUS_PENDING, EmployeeAttendanceRequest::STATUS_APPROVED])
+                ->where('start_at', '<=', $end)
+                ->where('end_at', '>=', $start)
+                ->exists();
+
+            if ($overlap) {
+                throw new InvalidArgumentException('Sudah ada permohonan kehadiran lain pada rentang waktu yang bertabrakan.');
+            }
+
+            return EmployeeAttendanceRequest::create([
+                'employee_id' => $lockedEmployee->id,
+                'request_type' => $data['request_type'],
+                'start_at' => $start,
+                'end_at' => $end,
+                'reason' => $data['reason'],
+                'attachment_path' => $attachmentPath,
+                'request_status' => EmployeeAttendanceRequest::STATUS_PENDING,
+                'request_at' => Carbon::now(),
+            ]);
+        });
     }
 
     /**
@@ -72,19 +69,24 @@ class AttendanceRequestService
      */
     public function cancelRequest(EmployeeAttendanceRequest $request, Employee $employee): EmployeeAttendanceRequest
     {
-        if ($request->employee_id !== $employee->id) {
-            throw new InvalidArgumentException('Anda tidak berhak membatalkan permohonan ini.');
-        }
+        return DB::transaction(function () use ($request, $employee) {
+            $lockedRequest = EmployeeAttendanceRequest::whereKey($request->id)->lockForUpdate()->firstOrFail();
 
-        if ($request->request_status !== EmployeeAttendanceRequest::STATUS_PENDING) {
-            throw new InvalidArgumentException('Hanya permohonan berstatus pending yang dapat dibatalkan.');
-        }
+            if ($lockedRequest->employee_id !== $employee->id) {
+                throw new InvalidArgumentException('Anda tidak berhak membatalkan permohonan ini.');
+            }
 
-        $request->update([
-            'request_status' => EmployeeAttendanceRequest::STATUS_CANCELLED,
-        ]);
+            if ($lockedRequest->request_status !== EmployeeAttendanceRequest::STATUS_PENDING) {
+                throw new InvalidArgumentException('Hanya permohonan berstatus pending yang dapat dibatalkan.');
+            }
 
-        return $request;
+            $lockedRequest->update([
+                'request_status' => EmployeeAttendanceRequest::STATUS_CANCELLED,
+                'cancelled_at' => Carbon::now(),
+            ]);
+
+            return $lockedRequest->fresh();
+        });
     }
 
     /**
@@ -92,68 +94,86 @@ class AttendanceRequestService
      */
     public function approveRequest(EmployeeAttendanceRequest $request, User $approver, ?string $note = null): EmployeeAttendanceRequest
     {
-        if ($request->request_status !== EmployeeAttendanceRequest::STATUS_PENDING) {
-            throw new InvalidArgumentException('Hanya permohonan berstatus pending yang dapat disetujui.');
-        }
-
         return DB::transaction(function () use ($request, $approver, $note) {
+            $lockedRequest = EmployeeAttendanceRequest::whereKey($request->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedRequest->request_status !== EmployeeAttendanceRequest::STATUS_PENDING) {
+                throw new InvalidArgumentException('Hanya permohonan berstatus pending yang dapat disetujui.');
+            }
+
             $now = Carbon::now();
 
-            $request->update([
+            $lockedRequest->update([
                 'request_status' => EmployeeAttendanceRequest::STATUS_APPROVED,
                 'approved_by' => $approver->id,
                 'approved_at' => $now,
                 'approval_note' => $note,
             ]);
 
-            // Petakan tipe request ke status presensi
-            $statusMap = [
-                EmployeeAttendanceRequest::TYPE_IZIN => EmployeeAttendanceSession::STATUS_IZIN, // I
-                EmployeeAttendanceRequest::TYPE_SAKIT => EmployeeAttendanceSession::STATUS_SAKIT, // S
-                EmployeeAttendanceRequest::TYPE_CUTI => EmployeeAttendanceSession::STATUS_CUTI, // CT
-                EmployeeAttendanceRequest::TYPE_DINAS_LUAR => EmployeeAttendanceSession::STATUS_DINAS_LUAR, // DL
+            $fullDayStatusMap = [
+                EmployeeAttendanceRequest::TYPE_IZIN => EmployeeAttendanceSession::STATUS_IZIN,
+                EmployeeAttendanceRequest::TYPE_SAKIT => EmployeeAttendanceSession::STATUS_SAKIT,
+                EmployeeAttendanceRequest::TYPE_CUTI => EmployeeAttendanceSession::STATUS_CUTI,
+                EmployeeAttendanceRequest::TYPE_DINAS_LUAR => EmployeeAttendanceSession::STATUS_DINAS_LUAR,
             ];
 
-            // Tentukan sesi-sesi tanggal yang terdampak
-            $period = CarbonPeriod::create($request->start_at->toDateString(), $request->end_at->toDateString());
-            $employee = $request->employee;
+            $period = CarbonPeriod::create(
+                $lockedRequest->start_at->toDateString(),
+                $lockedRequest->end_at->toDateString()
+            );
+            $employee = $lockedRequest->employee;
 
             foreach ($period as $date) {
-                $dateStr = $date->toDateString();
-
-                // Dapatkan atau buat sesi untuk tanggal tersebut
                 try {
-                    $session = $this->sessionService->getOrCreateTodaySession($employee, $date);
-                } catch (\Throwable $e) {
-                    // Jika tanggal bukan hari kerja, abaikan
+                    $session = $this->sessionService->getOrCreateSessionForDate($employee, $date);
+                } catch (InvalidArgumentException) {
+                    // Hari libur / non-hari kerja tidak dibuatkan atau dihubungkan sesi
                     continue;
                 }
 
-                // Hubungkan ke pivot employee_attendance_session_requests
-                $session->requests()->syncWithoutDetaching([$request->id]);
+                $session = EmployeeAttendanceSession::whereKey($session->id)->lockForUpdate()->firstOrFail();
+                $session->requests()->syncWithoutDetaching([$lockedRequest->id]);
 
-                // Update status kehadiran jika permohonan mencakup absensi penuh
-                if (isset($statusMap[$request->request_type])) {
-                    $newStatus = $statusMap[$request->request_type];
-                    $oldStatus = $session->attendance_status;
+                if (isset($fullDayStatusMap[$lockedRequest->request_type])) {
+                    $hasValidCheckIn = $session->validEvents()
+                        ->where('event_type', 'check_in')
+                        ->exists();
 
-                    $session->update([
-                        'attendance_status' => $newStatus,
-                        'session_state' => EmployeeAttendanceSession::STATE_CLOSED,
-                    ]);
+                    if (!$hasValidCheckIn) {
+                        $newStatus = $fullDayStatusMap[$lockedRequest->request_type];
+                        $oldStatus = $session->attendance_status;
 
-                    EmployeeAttendanceStatusHistory::create([
-                        'attendance_session_id' => $session->id,
-                        'old_status' => $oldStatus,
-                        'new_status' => $newStatus,
-                        'reason' => "Permohonan {$request->request_type} disetujui oleh {$approver->email}.",
-                        'changed_by' => $approver->id,
-                        'changed_at' => $now,
-                    ]);
+                        $session->update([
+                            'attendance_status' => $newStatus,
+                            'session_state' => EmployeeAttendanceSession::STATE_CLOSED,
+                        ]);
+
+                        if ($newStatus !== $oldStatus) {
+                            EmployeeAttendanceStatusHistory::create([
+                                'attendance_session_id' => $session->id,
+                                'old_status' => $oldStatus,
+                                'new_status' => $newStatus,
+                                'change_source' => EmployeeAttendanceStatusHistory::SOURCE_REQUEST_APPROVAL,
+                                'reason' => "Permohonan {$lockedRequest->request_type} (#{$lockedRequest->id}) disetujui oleh {$approver->email}.",
+                                'changed_by' => $approver->id,
+                                'changed_at' => $now,
+                            ]);
+                        }
+                    }
+                } elseif ($lockedRequest->request_type === EmployeeAttendanceRequest::TYPE_DATANG_TERLAMBAT) {
+                    $session->violations()
+                        ->where('violation_type', EmployeeAttendanceViolation::TYPE_LATE)
+                        ->where('review_status', EmployeeAttendanceViolation::STATUS_PENDING)
+                        ->update([
+                            'review_status' => EmployeeAttendanceViolation::STATUS_EXCUSED,
+                            'reviewed_by' => $approver->id,
+                            'reviewed_at' => $now,
+                            'resolution_note' => "Izin datang terlambat disetujui (Request #{$lockedRequest->id}).",
+                        ]);
                 }
             }
 
-            return $request;
+            return $lockedRequest->fresh(['employee', 'approver', 'sessions']);
         });
     }
 
@@ -162,17 +182,21 @@ class AttendanceRequestService
      */
     public function rejectRequest(EmployeeAttendanceRequest $request, User $approver, string $note): EmployeeAttendanceRequest
     {
-        if ($request->request_status !== EmployeeAttendanceRequest::STATUS_PENDING) {
-            throw new InvalidArgumentException('Hanya permohonan berstatus pending yang dapat ditolak.');
-        }
+        return DB::transaction(function () use ($request, $approver, $note) {
+            $lockedRequest = EmployeeAttendanceRequest::whereKey($request->id)->lockForUpdate()->firstOrFail();
 
-        $request->update([
-            'request_status' => EmployeeAttendanceRequest::STATUS_REJECTED,
-            'approved_by' => $approver->id,
-            'approved_at' => Carbon::now(),
-            'approval_note' => $note,
-        ]);
+            if ($lockedRequest->request_status !== EmployeeAttendanceRequest::STATUS_PENDING) {
+                throw new InvalidArgumentException('Hanya permohonan berstatus pending yang dapat ditolak.');
+            }
 
-        return $request;
+            $lockedRequest->update([
+                'request_status' => EmployeeAttendanceRequest::STATUS_REJECTED,
+                'approved_by' => $approver->id,
+                'approved_at' => Carbon::now(),
+                'approval_note' => $note,
+            ]);
+
+            return $lockedRequest->fresh(['employee', 'approver']);
+        });
     }
 }

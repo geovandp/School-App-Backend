@@ -3,16 +3,19 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\EmployeeWorkSchedule;
 use App\Models\WorkSchedule;
-use Carbon\Carbon;
+use App\Services\Attendance\WorkScheduleAssignmentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Throwable;
+use InvalidArgumentException;
 
 class WorkScheduleAdminController extends Controller
 {
+    public function __construct(
+        protected WorkScheduleAssignmentService $assignmentService
+    ) {}
+
     /**
      * GET /api/v1/admin/work-schedules
      */
@@ -37,6 +40,7 @@ class WorkScheduleAdminController extends Controller
             'end_time' => ['required', 'date_format:H:i:s'],
             'check_in_open_minutes' => ['nullable', 'integer', 'min:0'],
             'late_tolerance_minutes' => ['nullable', 'integer', 'min:0'],
+            'early_leave_tolerance_minutes' => ['nullable', 'integer', 'min:0'],
             'evaluation_after_minutes' => ['nullable', 'integer', 'min:0'],
             'days' => ['required', 'array', 'min:1'],
             'days.*' => ['integer', 'between:1,7'],
@@ -50,11 +54,12 @@ class WorkScheduleAdminController extends Controller
                 'end_time' => $validated['end_time'],
                 'check_in_open_minutes' => $validated['check_in_open_minutes'] ?? 60,
                 'late_tolerance_minutes' => $validated['late_tolerance_minutes'] ?? 15,
+                'early_leave_tolerance_minutes' => $validated['early_leave_tolerance_minutes'] ?? 0,
                 'evaluation_after_minutes' => $validated['evaluation_after_minutes'] ?? 120,
                 'is_active' => $validated['is_active'] ?? true,
             ]);
 
-            foreach ($validated['days'] as $day) {
+            foreach (array_unique($validated['days']) as $day) {
                 $schedule->days()->create(['day_of_week' => $day]);
             }
 
@@ -92,6 +97,7 @@ class WorkScheduleAdminController extends Controller
             'end_time' => ['sometimes', 'date_format:H:i:s'],
             'check_in_open_minutes' => ['nullable', 'integer', 'min:0'],
             'late_tolerance_minutes' => ['nullable', 'integer', 'min:0'],
+            'early_leave_tolerance_minutes' => ['nullable', 'integer', 'min:0'],
             'evaluation_after_minutes' => ['nullable', 'integer', 'min:0'],
             'days' => ['sometimes', 'array', 'min:1'],
             'days.*' => ['integer', 'between:1,7'],
@@ -105,13 +111,14 @@ class WorkScheduleAdminController extends Controller
                 'end_time' => $validated['end_time'] ?? $schedule->end_time,
                 'check_in_open_minutes' => $validated['check_in_open_minutes'] ?? $schedule->check_in_open_minutes,
                 'late_tolerance_minutes' => $validated['late_tolerance_minutes'] ?? $schedule->late_tolerance_minutes,
+                'early_leave_tolerance_minutes' => $validated['early_leave_tolerance_minutes'] ?? $schedule->early_leave_tolerance_minutes,
                 'evaluation_after_minutes' => $validated['evaluation_after_minutes'] ?? $schedule->evaluation_after_minutes,
                 'is_active' => $validated['is_active'] ?? $schedule->is_active,
             ]);
 
             if (isset($validated['days'])) {
                 $schedule->days()->delete();
-                foreach ($validated['days'] as $day) {
+                foreach (array_unique($validated['days']) as $day) {
                     $schedule->days()->create(['day_of_week' => $day]);
                 }
             }
@@ -135,33 +142,29 @@ class WorkScheduleAdminController extends Controller
             'work_schedule_id' => ['required', 'exists:work_schedules,id'],
             'effective_from' => ['required', 'date_format:Y-m-d'],
             'effective_until' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:effective_from'],
+            'notes' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $created = [];
+        try {
+            $created = $this->assignmentService->assignToEmployees(
+                $validated['employee_ids'],
+                (int) $validated['work_schedule_id'],
+                $validated['effective_from'],
+                $validated['effective_until'] ?? null,
+                $request->user(),
+                $validated['notes'] ?? null
+            );
 
-        DB::transaction(function () use ($validated, &$created) {
-            foreach ($validated['employee_ids'] as $empId) {
-                // Tutup jadwal lama jika masih terbuka tanpa batas akhir
-                EmployeeWorkSchedule::where('employee_id', $empId)
-                    ->whereNull('effective_until')
-                    ->where('effective_from', '<', $validated['effective_from'])
-                    ->update([
-                        'effective_until' => Carbon::parse($validated['effective_from'])->subDay()->toDateString(),
-                    ]);
-
-                $created[] = EmployeeWorkSchedule::create([
-                    'employee_id' => $empId,
-                    'work_schedule_id' => $validated['work_schedule_id'],
-                    'effective_from' => $validated['effective_from'],
-                    'effective_until' => $validated['effective_until'] ?? null,
-                ]);
-            }
-        });
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Penugasan jadwal kerja berhasil disimpan.',
-            'data' => $created,
-        ], 201);
+            return response()->json([
+                'success' => true,
+                'message' => 'Penugasan jadwal kerja berhasil disimpan.',
+                'data' => $created,
+            ], 201);
+        } catch (InvalidArgumentException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
     }
 }

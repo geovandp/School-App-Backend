@@ -116,7 +116,7 @@ class AttendanceTest extends TestCase
 
     public function test_check_in_late_is_marked_as_t(): void
     {
-        Carbon::setTestNow('2026-11-25 07:45:00'); // Terlambat 45 menit -> T
+        Carbon::setTestNow('2026-11-25 07:45:00'); // Jam masuk 07:00 + toleransi 15 mnt (07:15) -> Terlambat 30 menit (T)
 
         $response = $this->actingAs($this->user)->postJson('/api/v1/attendance/check-in', [
             'latitude' => -6.2088,
@@ -127,13 +127,13 @@ class AttendanceTest extends TestCase
         $this->assertDatabaseHas('employee_attendance_sessions', [
             'employee_id' => $this->employee->id,
             'attendance_status' => 'T',
-            'late_minutes' => 45,
+            'late_minutes' => 30,
         ]);
 
         // Cek pencatatan pelanggaran terlambat
         $this->assertDatabaseHas('employee_attendance_violations', [
             'violation_type' => 'late',
-            'duration_minutes' => 45,
+            'duration_minutes' => 30,
         ]);
 
         Carbon::setTestNow();

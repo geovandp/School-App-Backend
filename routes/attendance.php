@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\WorkScheduleAdminController;
 use App\Http\Controllers\Attendance\AttendanceAdjustmentController;
 use App\Http\Controllers\Attendance\AttendanceController;
 use App\Http\Controllers\Attendance\AttendanceRequestController;
+use App\Http\Middleware\EnsureUserHasRole;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -45,7 +46,7 @@ Route::middleware('auth:sanctum')->prefix('attendance')->name('attendance.')->gr
 });
 
 // Group Administrasi Presensi (Admin / Kepala Sekolah)
-Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth:sanctum', EnsureUserHasRole::class . ':admin'])->prefix('admin')->name('admin.')->group(function () {
     // Monitoring & Finalisasi Presensi
     Route::prefix('attendance')->name('attendance.')->group(function () {
         Route::get('/sessions', [AttendanceAdminController::class, 'sessions'])->name('sessions');

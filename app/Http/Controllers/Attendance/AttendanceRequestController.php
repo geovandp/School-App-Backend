@@ -115,12 +115,12 @@ class AttendanceRequestController extends Controller
             ->firstOrFail();
 
         try {
-            $this->requestService->cancelRequest($attRequest, $employee);
+            $updated = $this->requestService->cancelRequest($attRequest, $employee);
 
             return response()->json([
                 'success' => true,
                 'message' => 'Permohonan kehadiran berhasil dibatalkan.',
-                'data' => $attRequest,
+                'data' => $updated,
             ]);
         } catch (Throwable $e) {
             return response()->json([
