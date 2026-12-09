@@ -5,6 +5,8 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\ClassroomController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\MajorController;
 
 // Route::get('/user', function (Request $request) {
 //     return $request->user();
@@ -46,6 +48,13 @@ Route::prefix('v1')->group(function () {
     // Route fitur
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/change-password', [AuthController::class, 'changePassword']);
+        Route::get('/dashboard', [DashboardController::class, 'index']);
+
+        // CRUD Major
+        Route::get('/majors', [MajorController::class, 'index']);
+        Route::get('/majors/{id}', [MajorController::class, 'show']);
+        Route::post('/majors-create', [MajorController::class, 'store']);
+        Route::put('/majors-update/{id}', [MajorController::class, 'update']);
     });
 
     // Teacher API Routes
