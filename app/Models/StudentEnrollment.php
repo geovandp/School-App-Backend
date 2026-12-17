@@ -39,4 +39,14 @@ class StudentEnrollment extends Model
     {
         return $this->belongsTo(Classroom::class, 'classroom_id', 'id');
     }
+
+    public function withdrawalRequests()
+    {
+        return $this->hasMany(EnrollmentWithdrawalRequest::class, 'student_enrollment_id', 'id');
+    }
+
+    public function pendingWithdrawalRequest()
+    {
+        return $this->hasOne(EnrollmentWithdrawalRequest::class, 'student_enrollment_id', 'id')->where('status', 'pending');
+    }
 }

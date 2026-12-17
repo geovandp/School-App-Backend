@@ -155,4 +155,9 @@ class User extends Authenticatable
     {
         return $this->hasRole('teacher') || ($this->employee && $this->employee->teacher !== null);
     }
+
+    public function reviewedWithdrawalRequests()
+    {
+        return $this->hasMany(EnrollmentWithdrawalRequest::class, 'reviewed_by', 'id');
+    }
 }

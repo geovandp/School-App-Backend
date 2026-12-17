@@ -11,10 +11,8 @@ class MajorController extends Controller
     private function authorizeRole(Request $request, array $allowedRoles)
     {
         $roleCode = $request->user()->profile?->role?->code;
-
         if (!in_array($roleCode, $allowedRoles, true)) {
-            return response()->json([
-                'message' => 'Anda tidak memiliki akses untuk melakukan tindakan ini.',
+            return response()->json(['message' => 'Anda tidak memiliki akses untuk melakukan tindakan ini.',
             ], 403);
         }
         return null;

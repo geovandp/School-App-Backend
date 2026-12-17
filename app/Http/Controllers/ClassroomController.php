@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\Classroom;
+use App\Models\StudentEnrollment;
 use App\Models\Teacher;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -11,6 +12,16 @@ use Illuminate\Validation\ValidationException;
 
 class ClassroomController extends Controller
 {
+    private function authorizeRole(Request $request, array $allowedRoles)
+    {
+        $roleCode = $request->user()->profile?->role?->code;
+        if (!in_array($roleCode, $allowedRoles, true)) {
+            return response()->json(['message' => 'Anda tidak memiliki akses untuk melakukan tindakan ini.',
+            ], 403);
+        }
+        return null;
+    }
+
     /**
      * Display a listing of the resource.
      */
@@ -358,6 +369,64 @@ class ClassroomController extends Controller
             'success' => true,
             'message' => 'Data kelas berhasil diperbarui.',
             'data' => $classroom,
+        ], 200);
+    }
+
+    public function byClassroom(Request $request, $classroomId)
+    {
+        $unauthorized = $this->authorizeRole(
+            $request, ['admin', 'school_inspector']);
+
+        if ($unauthorized) {
+            return $unauthorized;
+        }
+
+        $classroom = Classroom::with([
+            'gradeLevel',
+            'major',
+            'academicYear',
+            'homeroomTeacher.profile',
+            'guardianTeachers.profile',
+        ])->find($classroomId);
+        if (!$classroom) {
+            return response()->json([
+                'message' => 'Data kelas tidak ditemukan.',
+            ], 404);
+        }
+
+        $enrollments = StudentEnrollment::with(['student.profile.role',])
+            ->where('classroom_id', $classroomId)
+            ->where('status', 'active')
+            ->orderBy('enrollment_date')
+            ->paginate(10);
+        return response()->json([
+            'message' => 'Detail kelas dan daftar murid berhasil diambil.',
+            'classroom' => [
+                'id' => $classroom->id,
+                'name' => $classroom->name,
+                'status' => $classroom->status,
+                'grade_level' => $classroom->gradeLevel,
+                'major' => $classroom->major,
+                'academic_year' => $classroom->academicYear,
+                'homeroom_teacher' => $classroom->homeroomTeacher
+                    ? [
+                        'id' => $classroom->homeroomTeacher->id,
+                        'profile' => $classroom->homeroomTeacher->profile,
+                    ]
+                    : null,
+                'guardian_teachers' => $classroom->guardianTeachers
+                    ->map(function ($teacher) {
+                        return [
+                            'id' => $teacher->id,
+                            'profile' => $teacher->profile,
+                        ];
+                    })->values(),
+            ],
+            'summary' => [
+                'total_active_students' => $enrollments->total(),
+                'total_guardian_teachers' => $classroom->guardianTeachers->count(),
+            ],
+            'students' => $enrollments,
         ], 200);
     }
 

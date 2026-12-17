@@ -7,6 +7,8 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\ClassroomController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\MajorController;
+use App\Http\Controllers\StudentEnrollmentController;
+use App\Http\Controllers\AcademicYearController;
 
 // Route::get('/user', function (Request $request) {
 //     return $request->user();
@@ -49,12 +51,27 @@ Route::prefix('v1')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/change-password', [AuthController::class, 'changePassword']);
         Route::get('/dashboard', [DashboardController::class, 'index']);
-
+        Route::get('/classrooms/{classroomId}/students', [ClassroomController::class, 'byClassroom']);
+        // CRUD Academic Year
+        Route::get('/academic-years', [AcademicYearController::class, 'index']);
+        Route::get('/academic-years/{id}', [AcademicYearController::class, 'show']);
+        Route::post('/academic-years-create', [AcademicYearController::class, 'store']);
+        Route::put('/academic-years-update/{id}', [AcademicYearController::class, 'update']);
+        Route::patch('/academic-years/{id}/set-active', [AcademicYearController::class, 'setActive']);
+        Route::delete('/academic-years-delete/{id}', [AcademicYearController::class, 'destroy']);
         // CRUD Major
         Route::get('/majors', [MajorController::class, 'index']);
         Route::get('/majors/{id}', [MajorController::class, 'show']);
         Route::post('/majors-create', [MajorController::class, 'store']);
         Route::put('/majors-update/{id}', [MajorController::class, 'update']);
+        // CRUD Student Enrollment
+        Route::get('/student-enrollments', [StudentEnrollmentController::class, 'index']);
+        Route::get('/student-enrollments/{id}', [StudentEnrollmentController::class, 'show']);
+        Route::post('/student-enrollments-create', [StudentEnrollmentController::class, 'store']);
+        Route::put('/student-enrollments-update/{id}', [StudentEnrollmentController::class, 'update']);
+        Route::post('/student-enrollments/{id}/move', [StudentEnrollmentController::class, 'move']);
+        Route::post('/student-enrollments/{id}/promote', [StudentEnrollmentController::class, 'promote']);
+        Route::post('/student-enrollments/{id}/repeat', [StudentEnrollmentController::class, 'repeat']);
     });
 
     // Teacher API Routes
